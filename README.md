@@ -1,10 +1,28 @@
 # replay-mcp
 
-An MCP server that lets an AI agent test whether a payment or webhook endpoint **double-applies a replayed request**.
+[![CI](https://github.com/mokshupadhyay/replay-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mokshupadhyay/replay-mcp/actions/workflows/ci.yml)
 
-Retries are normal: a phone loses signal and the app resends, or a provider redelivers a webhook. If the endpoint is not built for that, the customer is charged twice. This tool lets an agent (Claude Code, Cursor, etc.) check that on a **test** system, and gives it evidence, not a guess.
+**An MCP server that lets an AI agent test whether a payment or webhook endpoint double-applies a replayed request, and returns evidence instead of a guess.**
 
-Built for lablab.build Agent Stack 48 (Dec 2026). Everything here was written during the event.
+- Live demo (no sign-in, runs the real probes): https://replay-mcp.vercel.app
+- Demo video: (link added after upload)
+- Built for lablab.build Agent Stack 48, track Tools and Toolkits for AI Agents. Team Crebit pay.
+
+Retries are normal: a phone loses signal and the app resends, or a provider redelivers a webhook. If the endpoint is not built for that, the customer is charged twice. This tool lets an agent (Claude Code, Cursor, etc.) check that on a **test** system.
+
+## 2-minute judge tour
+
+1. Open https://replay-mcp.vercel.app and click **Buggy shop**. Three probes run live: 5 identical payments move the balance by 500 instead of 100, a webhook is applied 4 times, and a forged signature is accepted.
+2. Click **Racy shop**. Sequential retries are safe, but 5 simultaneous requests all go through. Only the race check fails.
+3. Click **Fixed shop**. All three pass.
+4. Where the work is: `src/probes.ts` (the three probes), `src/server.ts` (the MCP tools), `src/guard.ts` (the safety rule), `demo/shop.ts` (the demo shop with planted bugs).
+5. Run `npm test`: 12 tests, including a real MCP round trip over stdio.
+
+![Buggy shop, live run](docs/screenshots/live-buggy.png)
+*The buggy shop fails all three probes. Same page, live run.*
+
+![Fixed shop, live run](docs/screenshots/live-fixed.png)
+*The fixed shop passes all three.*
 
 ## Tools
 
@@ -27,7 +45,7 @@ Each returns `SAFE`, `UNSAFE` or `INCONCLUSIVE` (for example when the request ch
 
 ```bash
 npm ci
-npm test          # 10 tests: every probe against buggy and fixed targets, plus the MCP stdio round trip
+npm test          # 12 tests: every probe against buggy and fixed targets, plus the MCP stdio round trip
 npm run demo      # runs all probes against 3 demo shops (buggy, racy, fixed) and prints verdicts
 ```
 
@@ -62,3 +80,37 @@ Result of `npm run demo` (real output): `buggy` fails all three probes (5 reques
 
 - `src/guard.ts` host allowlist · `src/http.ts` requests and signing · `src/probes.ts` the three probes · `src/server.ts` MCP server
 - `demo/` shop and runner · `test/` tests
+
+## How it works
+
+```
+AI agent (Claude Code, Cursor)  --MCP stdio-->  replay-mcp server
+                                                   |  guard.ts: loopback hosts only
+                                                   v
+              probes.ts: read state -> send request(s) -> read state again
+                                                   |
+                                                   v
+                       target on localhost (your test system, or demo/shop.ts)
+```
+
+A probe reads a number you name (a balance, an order count) before and after, sends the replay, and compares the change with the effect of one single request. More than one request's worth of change is a finding.
+
+## What is new
+
+Everything in this repository was written during Agent Stack 48 (from 12 Dec 2026; see the commit history). No code was taken from an earlier project. Third-party code is the MCP SDK and zod; the demo shop is original and exists only to be tested.
+
+## Security and privacy
+
+- Stores nothing. No database, no logs of request bodies, no accounts, no analytics.
+- Sends requests only to the URLs the agent gives it, and only to loopback hosts unless the server owner sets `REPLAY_ALLOW_HOSTS`. The agent cannot change that. See `src/guard.ts` and its test.
+- Needs no API keys. Use test secrets only. The webhook signing secret in the demo is a fixed demo value.
+- The live page's endpoint runs the demo shop inside one request and returns the result. It accepts only the three fixed mode names.
+- Reviewed by running its own tests and reading the guard; no outside security review was done.
+
+## AI use
+
+Written with AI assistance (Claude Code). The author chose the idea and the scope, ran every test, and checked the results before publishing. The demo output on the page and in the screenshots comes from running the code, not from a model.
+
+## Licence
+
+MIT. See `LICENSE`.
