@@ -2,13 +2,15 @@
 
 [![CI](https://github.com/mokshupadhyay/replay-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/mokshupadhyay/replay-mcp/actions/workflows/ci.yml)
 
-**An MCP server that lets an AI agent test whether a payment or webhook endpoint double-applies a replayed request, and returns evidence instead of a guess.**
+**If a payment request is sent twice, the customer must be charged once. replay-mcp lets an AI coding agent (Claude Code, Cursor) check that on a test system, and returns evidence instead of a guess.** It is an MCP server with three tools: payment retries, webhook redelivery, and event order.
 
 - Live demo (no sign-in, runs the real probes): https://replay-mcp.vercel.app
 - Demo video: (link added after upload)
 - Built for lablab.build Agent Stack 48, track Tools and Toolkits for AI Agents. Team Crebit pay.
 
-Retries are normal: a phone loses signal and the app resends, or a provider redelivers a webhook. If the endpoint is not built for that, the customer is charged twice. This tool lets an agent (Claude Code, Cursor, etc.) check that on a **test** system.
+Retries are normal: a phone loses signal and the app resends, or a provider redelivers a webhook. If the endpoint is not built for that, the customer is charged twice.
+
+**Why an MCP tool and not a curl loop?** A curl loop only shows replies. These tools also read the system's own number (a balance, an order count) before and after, send the repeats both in a row and all at once, and return a verdict with the numbers, so an agent can act on it: find the bug, fix the code, run the check again. See `demo/agent-lab/PROMPT.md` for that loop.
 
 ## 2-minute judge tour
 
@@ -16,7 +18,8 @@ Retries are normal: a phone loses signal and the app resends, or a provider rede
 2. Click **Racy shop**. Sequential retries are safe, but 5 simultaneous requests all go through. Only the race check fails.
 3. Click **Fixed shop**. All three pass.
 4. Where the work is: `src/probes.ts` (the three probes), `src/server.ts` (the MCP tools), `src/guard.ts` (the safety rule), `demo/shop.ts` (the demo shop with planted bugs).
-5. Run `npm test`: 12 tests, including a real MCP round trip over stdio.
+5. Want to see an agent use it? `npm run demo:lab` starts a payments API with a real replay bug; `demo/agent-lab/PROMPT.md` has the prompt. The agent finds it, fixes the file and re-checks. (Agent wording varies between runs.)
+6. Run `npm test`: 13 tests, including a real MCP round trip over stdio.
 
 ![Buggy shop, live run](docs/screenshots/live-buggy.png)
 *The buggy shop fails all three probes. Same page, live run.*
@@ -45,14 +48,14 @@ Each returns `SAFE`, `UNSAFE` or `INCONCLUSIVE` (for example when the request ch
 
 ```bash
 npm ci
-npm test          # 12 tests: every probe against buggy and fixed targets, plus the MCP stdio round trip
+npm test          # 13 tests: every probe against buggy and fixed targets, plus the MCP stdio round trip
 npm run demo      # runs all probes against 3 demo shops (buggy, racy, fixed) and prints verdicts
 ```
 
 Add to an MCP client (Claude Code example):
 
 ```bash
-claude mcp add replay -- npx tsx /path/to/replay-mcp/src/server.ts
+claude mcp add replay-mcp -- npx tsx /path/to/replay-mcp/src/server.ts   # or open this folder in Claude Code: .mcp.json already attaches it
 ```
 
 Then ask: "Start the demo shop with `npm run demo:shop buggy`, then check its /payments endpoint for double charges. State is at /state, field `balance`."
@@ -74,12 +77,12 @@ Result of `npm run demo` (real output): `buggy` fails all three probes (5 reques
 - Measures one number you name. It does not read a database or a ledger directly.
 - A handler that dedupes only for a short time window is not detected (replays are sent seconds apart).
 - Ordering is tested with two orders (forward, reverse), not every permutation.
-- Tested against the bundled demo shop and over MCP stdio. Not yet run against a real framework app.
+- Tested against the bundled demo shop and a small lab API, both written by the author with planted bugs, and over MCP stdio. Not yet run against a real framework app or someone else's code, so the tool has not yet found a bug nobody planted.
 
 ## Layout
 
 - `src/guard.ts` host allowlist · `src/http.ts` requests and signing · `src/probes.ts` the three probes · `src/server.ts` MCP server
-- `demo/` shop and runner · `test/` tests
+- `demo/` shop, runner and the agent lab · `test/` tests
 
 ## How it works
 

@@ -4,14 +4,17 @@
   "description": "MCP server that lets an AI agent test whether a payment or webhook endpoint double-applies a replayed request.",
   "type": "module",
   "license": "MIT",
-  "bin": { "replay-mcp": "dist/server.js" },
+  "bin": {
+    "replay-mcp": "dist/server.js"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "start": "tsx src/server.ts",
     "demo:shop": "tsx demo/shop.ts",
-    "demo": "tsx demo/run-demo.ts"
+    "demo": "tsx demo/run-demo.ts",
+    "demo:lab": "tsx demo/agent-lab/pay-api.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -2,6 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>replay-mcp: payment retry tester for AI agents</title>
 <meta name="description" content="An MCP server that lets an AI agent test payment and webhook endpoints for replay double effects. Run the probes live on this page.">
+<meta property="og:title" content="replay-mcp: payment retry tester for AI agents">
+<meta property="og:description" content="If a payment request is sent twice, the customer must be charged once. Let your AI agent check that, with evidence.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/mokshupadhyay/replay-mcp/main/docs/screenshots/live-buggy.png">
 <style>
 body{font:16px/1.55 system-ui,sans-serif;max-width:800px;margin:2.2rem auto;padding:0 1rem;color:#1a1a1a}
 h1{font-size:1.8rem;margin:0 0 .2rem} .sub{color:#555;margin-top:0}
@@ -12,20 +16,30 @@ button:hover{background:#f0f4ff} button[aria-pressed=true]{background:#0b57d0;co
 .bad{color:#b00020;font-weight:600} .ok{color:#0a7a2f;font-weight:600} .mid{color:#8a6100;font-weight:600}
 code{background:#f1f1f1;padding:0 .25em;border-radius:4px} ul{margin:.3rem 0 0 1.1rem;padding:0;font-size:.92rem}
 .note{background:#fff7e0;border:1px solid #f0d98a;padding:.6rem 1rem;border-radius:8px;font-size:.92rem}
+pre{background:#f6f6f6;padding:.6rem .8rem;border-radius:8px;overflow:auto;font-size:.85rem}
+details{margin:.4rem 0 0} summary{cursor:pointer;font-size:.88rem;color:#444}
+.copy{display:flex;gap:.5rem;align-items:flex-start} .copy pre{flex:1;margin:0}
 table{border-collapse:collapse;width:100%} td,th{border:1px solid #ddd;padding:.45rem;text-align:left;font-size:.92rem}
 </style></head><body>
 <h1>replay-mcp</h1>
-<p class="sub">An MCP server that lets an AI agent test whether a payment or webhook endpoint double-applies a replayed request.</p>
-<p>Phones lose signal and apps resend. Providers redeliver webhooks. If the endpoint is not built for that, the customer is charged twice.</p>
+<p class="sub"><strong>If a payment request is sent twice, the customer must be charged once.</strong> replay-mcp lets your AI coding agent (Claude Code, Cursor) check that, and gives back evidence, not a guess.</p>
+<p>Phones lose signal and apps resend. Payment providers redeliver webhooks. A server that is not built for that charges the customer twice. The agent sends the same request again, in a row and all at once, then reads your system's own balance to see what really happened. Then it can fix the code and check again.</p>
 
-<h2>Run it live</h2>
+<h2>See it run (live)</h2>
 <p class="note">Each click starts a small demo shop inside this request and runs the <strong>real probes</strong> against it over localhost. It is a demo shop with planted bugs, not your system. Nothing is stored.</p>
 <div class="row" id="buttons">
   <button data-mode="buggy">Buggy shop</button>
   <button data-mode="racy">Racy shop</button>
   <button data-mode="fixed">Fixed shop</button>
 </div>
-<div id="out" aria-live="polite"><p>Pick a shop above.</p></div>
+<div id="out" aria-live="polite"><p>Running the buggy shop...</p></div>
+<p style="font-size:.9rem;color:#444"><strong>Race</strong> means several requests arrive at the same moment, before the server has saved the first one's key, so all of them go through. <strong>Racy shop</strong> has only that bug.</p>
+
+<h2>Use it with your agent</h2>
+<p>Clone the repo, then add the server to Claude Code (it runs on your machine and only talks to localhost):</p>
+<div class="copy"><pre id="cmd">git clone https://github.com/mokshupadhyay/replay-mcp &amp;&amp; cd replay-mcp &amp;&amp; npm ci
+claude mcp add replay-mcp -- npx tsx src/server.ts</pre><button id="copybtn" type="button">Copy</button></div>
+<p>Then ask: <em>"Check POST /payments on localhost for double charges, fix it if it fails, and check again."</em> The repo has a ready demo: <code>npm run demo:lab</code> (see <code>demo/agent-lab/PROMPT.md</code>).</p>
 
 <h2>The three tools</h2>
 <table>
@@ -51,13 +65,17 @@ async function run(mode) {
     out.innerHTML = data.results.map(({ title, result }) =>
       `<div class="card"><strong>${esc(title)}</strong>: <span class="${cls(result.verdict)}">${esc(result.verdict)}</span>` +
       (result.findings.length ? "<ul>" + result.findings.map((f) => `<li><code>${esc(f.code)}</code> ${esc(f.detail)}</li>`).join("") + "</ul>" : "") +
-      `</div>`).join("") + `<p style="color:#666;font-size:.85rem">Ran in ${data.ms} ms.</p>`;
+      `<details><summary>Raw evidence</summary><pre>${esc(JSON.stringify(result.evidence, null, 2))}</pre></details></div>`).join("") + `<p style="color:#666;font-size:.85rem">Ran in ${data.ms} ms.</p>`;
   } catch (e) {
     out.innerHTML = `<p class="bad">Could not run: ${esc(e.message)}</p>`;
   }
 }
 document.getElementById("buttons").addEventListener("click", (e) => { const m = e.target.dataset && e.target.dataset.mode; if (m) run(m); });
 const auto = new URLSearchParams(location.search).get("auto");
-if (auto) run(auto);
+run(["buggy", "racy", "fixed"].includes(auto) ? auto : "buggy");
+document.getElementById("copybtn").addEventListener("click", async (e) => {
+  try { await navigator.clipboard.writeText(document.getElementById("cmd").textContent); e.target.textContent = "Copied"; }
+  catch { e.target.textContent = "Select and copy"; }
+});
 </script>
 </body></html>
