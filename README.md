@@ -79,6 +79,13 @@ Result of `npm run demo` (real output): `buggy` fails all three probes (5 reques
 - Ordering is tested with two orders (forward, reverse), not every permutation.
 - Tested against the bundled demo shop and a small lab API, both written by the author with planted bugs, and over MCP stdio. Not yet run against a real framework app or someone else's code, so the tool has not yet found a bug nobody planted.
 
+## What's next (plan, not done)
+
+- A CI command that exits non-zero when a probe finds a problem, so teams without an agent can use it.
+- A one-line fix hint on each finding.
+- A Claude Code skill.
+- Runs against a real framework app and someone else's code.
+
 ## Layout
 
 - `src/guard.ts` host allowlist · `src/http.ts` requests and signing · `src/probes.ts` the three probes · `src/server.ts` MCP server
